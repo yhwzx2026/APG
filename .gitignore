@@ -1,0 +1,44 @@
+# Maven / Java build outputs
+target/
+build/
+build-debug/
+out/
+psd-build/
+APG/
+*.class
+*.jar
+*.war
+*.ear
+sources.txt
+
+# Keep dependency libraries directory if populated locally?
+# Uncomment the next line only if you want to commit local jars in lib/
+# !lib/*.jar
+lib/
+
+# Test & debug runtime outputs
+Maps.json
+test-output-*/
+hs_err_pid*.log
+replay_pid*.log
+
+# Logs & temporary files
+*.log
+*.tmp
+*.bak
+*.swp
+*~
+
+# IDE & editor files
+.idea/
+*.iml
+.vscode/
+.settings/
+.classpath
+.project
+
+# OS generated files
+.DS_Store
+Thumbs.db
+desktop.ini
+ehthumbs.db
