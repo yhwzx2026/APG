@@ -7,6 +7,7 @@ import java.awt.Font;
 import javax.swing.BorderFactory;
 import javax.swing.DefaultComboBoxModel;
 import javax.swing.JButton;
+import javax.swing.JCheckBox;
 import javax.swing.JComboBox;
 import javax.swing.JDialog;
 import javax.swing.JLabel;
@@ -60,6 +61,7 @@ public final class FormatConversionDialog extends JDialog {
     private final JComboBox<Object> targetCombo;
     private final JTextArea descriptionArea;
     private final JButton swapButton;
+    private final JCheckBox preserveIdsCheckBox;
     private final boolean[] cancelled = {false};
 
     public FormatConversionDialog(MainFrame owner) {
@@ -96,6 +98,16 @@ public final class FormatConversionDialog extends JDialog {
                 TitledBorder.DEFAULT_POSITION,
                 new Font(Font.DIALOG, Font.PLAIN, 12)));
 
+        preserveIdsCheckBox = new JCheckBox(
+            "保持原地块ID（数字部分）与转换前一致", false);
+        preserveIdsCheckBox.setToolTipText(
+            "仅源格式支持时可用：勾选后读取出的地块 ID 直接沿用源数据里的"
+                + "省份数字编号（如 HoI4 definition.csv 的 id），"
+                + "不再从 0 连续重排。");
+        preserveIdsCheckBox.setEnabled(false);
+        JPanel optionPanel = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
+        optionPanel.add(preserveIdsCheckBox);
+
         JPanel formPanel = new JPanel(new BorderLayout(10, 10));
         formPanel.setBorder(BorderFactory.createEmptyBorder(10, 12, 4, 12));
         formPanel.add(buildComboPanel("① 源格式（读取）", sourceCombo, true),
@@ -103,6 +115,7 @@ public final class FormatConversionDialog extends JDialog {
         formPanel.add(buildComboPanel("② 目标格式（写出）", targetCombo, false),
             BorderLayout.EAST);
         formPanel.add(hintLabel, BorderLayout.NORTH);
+        formPanel.add(optionPanel, BorderLayout.CENTER);
         formPanel.add(descriptionScroll, BorderLayout.SOUTH);
 
         swapButton = new JButton("⇅ 交换方向");
@@ -205,6 +218,11 @@ public final class FormatConversionDialog extends JDialog {
         }
         descriptionArea.setText(builder.toString());
         descriptionArea.setCaretPosition(0);
+        boolean canPreserveIds = source != null && source.supportsPreserveProvinceIds();
+        preserveIdsCheckBox.setEnabled(canPreserveIds);
+        if (!canPreserveIds) {
+            preserveIdsCheckBox.setSelected(false);
+        }
         updateSwapEnabled();
     }
 
@@ -257,6 +275,8 @@ public final class FormatConversionDialog extends JDialog {
             ConversionEngine.ATTR_SAMPLE_RATE, Integer.valueOf(10));
         readContext.setAttribute(
             ConversionEngine.ATTR_BOUNDARY_TOLERANCE, Double.valueOf(0.9));
+        readContext.setPreserveProvinceIds(
+            preserveIdsCheckBox.isEnabled() && preserveIdsCheckBox.isSelected());
 
         if (!source.collectReadInputs(collector, readContext)) {
             return; // 用户取消或输入非法

@@ -59,11 +59,6 @@ public class Hoi4Mode extends AbstractBmpCsvMode {
     }
 
     @Override
-    public String describeResultStats(ParadoxMapImporter importer) {
-        return "";
-    }
-
-    @Override
     public String describeExpectedInput() {
         return "- provinces.bmp：24位BMP色块图\n"
             + "- definition.csv：分号分隔的地块定义";
@@ -72,5 +67,19 @@ public class Hoi4Mode extends AbstractBmpCsvMode {
     @Override
     public boolean usesYmlTranslationToggle() {
         return false;
+    }
+
+    @Override
+    public boolean supportsPreserveProvinceIds() {
+        return true;
+    }
+
+    @Override
+    public String describeResultStats(ParadoxMapImporter importer) {
+        if (!importer.isPreserveProvinceIds()) {
+            return "";
+        }
+        return "保持原地块ID: 保留 " + importer.getPreservedIdCount()
+            + " 个，重分配 " + importer.getReallocatedIdCount() + " 个\n";
     }
 }

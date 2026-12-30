@@ -96,6 +96,11 @@ public final class ConversionModeFormat implements MapFormat {
     }
 
     @Override
+    public boolean supportsPreserveProvinceIds() {
+        return mode.supportsPreserveProvinceIds();
+    }
+
+    @Override
     public boolean collectWriteInputs(InputCollector collector, ConversionContext ctx,
                                       List<PlotObject> plots) {
         throw new UnsupportedOperationException(
@@ -123,6 +128,7 @@ public final class ConversionModeFormat implements MapFormat {
         if (tolerance instanceof Double) {
             importer.setBoundarySmoothness((Double) tolerance);
         }
+        importer.setPreserveProvinceIds(ctx.isPreserveProvinceIds());
         importer.setProgressCallback(new ProgressSinkCallback(progress));
         return importer;
     }

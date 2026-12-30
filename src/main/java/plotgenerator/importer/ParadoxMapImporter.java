@@ -82,6 +82,10 @@ public class ParadoxMapImporter {
     private double simplificationTolerance;
     private int minProvinceSize;
     private double boundarySmoothness = 0.9; // 共享边界线网简化容差（像素）
+    /** 是否让转换后的地块 ID 沿用源 definition.csv 的数字省份编号。 */
+    private boolean preserveProvinceIds;
+    private int preservedIdCount;
+    private int reallocatedIdCount;
     private HoleHandling holeHandling =
         HoleHandling.DECOMPOSE_TO_SINGLE_RINGS;
     private ProgressCallback progressCallback;
@@ -830,7 +834,19 @@ public class ParadoxMapImporter {
         reportProgress(92, 100, "正在创建地块对象...");
         List<PlotObject> plots = new ArrayList<>();
         Map<Integer, List<PlotObject>> plotsByRegion = new LinkedHashMap<>();
-        int plotIndex = 0;
+        // 地块 ID：默认从 0 连续编号；勾选「保持原地块ID」后改用源 definition.csv
+        // 里的数字省份编号（同省多块时最大的一块保留原编号，其余顺延分配新编号）。
+        int polygonCount = allPolygons.size();
+        int[] polygonIds = new int[polygonCount];
+        if (preserveProvinceIds) {
+            assignPreservedIds(allPolygons, polyMeta, colorToProvince, polygonIds);
+        } else {
+            preservedIdCount = 0;
+            reallocatedIdCount = 0;
+            for (int i = 0; i < polygonCount; i++) {
+                polygonIds[i] = i;
+            }
+        }
         for (int i = 0; i < allPolygons.size(); i++) {
             int rid = polyMeta.get(i)[0];
             int rgb = polyMeta.get(i)[1];
@@ -838,7 +854,7 @@ public class ParadoxMapImporter {
             List<Point2D.Double> boundaryPoints = allPolygons.get(i);
 
             PlotObject plot = new PlotObject();
-            plot.setId(plotIndex++);
+            plot.setId(polygonIds[i]);
             plot.setName(def != null ? def.getName() : "Province_" + (rid + 1));
             plot.setBoundaryPoints(boundaryPoints);
             plot.setHoleBoundaryPoints(allPolygonHoles.get(i));
@@ -946,6 +962,88 @@ public class ParadoxMapImporter {
         reportProgress(100, 100, "完成");
 
         return plots;
+    }
+
+    /**
+     * 「保持原地块 ID」模式下为每个多边形分配 ID。
+     *
+     * <p>规则：</p>
+     * <ul>
+     *   <li>源省份编号（{@link ProvinceDefinition#getProvinceId()}，纯数字）直接
+     *       作为地块 ID；</li>
+     *   <li>同一编号对应多个多边形（带洞拆分、同省多块）时，面积最大的一块
+     *       保留原编号，其余块从「所有保留编号的最大值 + 1」开始顺延分配；</li>
+     *   <li>定义缺失或编号为负的多边形同样顺延分配，保证 ID 唯一且不与保留编号冲突。</li>
+     * </ul>
+     */
+    private void assignPreservedIds(
+            List<List<Point2D.Double>> polygons,
+            List<int[]> polyMeta,
+            Map<Integer, ProvinceDefinition> colorToProvince,
+            int[] outIds) {
+        int count = polygons.size();
+        int[] sourceIds = new int[count];
+        Map<Integer, Integer> mainIndexBySourceId = new HashMap<>();
+        Set<Integer> reservedIds = new HashSet<>();
+        for (int i = 0; i < count; i++) {
+            ProvinceDefinition def = colorToProvince.get(polyMeta.get(i)[1]);
+            int sourceId = def == null ? -1 : def.getProvinceId();
+            sourceIds[i] = sourceId;
+            if (sourceId < 0) {
+                continue;
+            }
+            reservedIds.add(Integer.valueOf(sourceId));
+            Integer current = mainIndexBySourceId.get(Integer.valueOf(sourceId));
+            if (current == null
+                    || Math.abs(signedArea(polygons.get(i)))
+                        > Math.abs(signedArea(polygons.get(current.intValue())))) {
+                mainIndexBySourceId.put(Integer.valueOf(sourceId), Integer.valueOf(i));
+            }
+        }
+        long nextCandidate = 1L;
+        for (Integer reserved : reservedIds) {
+            nextCandidate = Math.max(nextCandidate,
+                (long) reserved.intValue() + 1L);
+        }
+        Set<Integer> usedIds = new HashSet<>();
+        int preserved = 0;
+        int reallocated = 0;
+        for (int i = 0; i < count; i++) {
+            int sourceId = sourceIds[i];
+            Integer main = sourceId < 0
+                ? null : mainIndexBySourceId.get(Integer.valueOf(sourceId));
+            if (main != null && main.intValue() == i
+                    && usedIds.add(Integer.valueOf(sourceId))) {
+                outIds[i] = sourceId;
+                preserved++;
+                continue;
+            }
+            int allocated = allocatePlotId(usedIds, nextCandidate);
+            nextCandidate = (long) allocated + 1L;
+            outIds[i] = allocated;
+            reallocated++;
+        }
+        preservedIdCount = preserved;
+        reallocatedIdCount = reallocated;
+        System.out.println("[P社转换] 保持原地块ID: 保留 " + preserved
+            + " 个，重分配 " + reallocated
+            + " 个（源编号缺失/重复或同省多块）");
+    }
+
+    /** 从 {@code start} 起找一个未被占用的正整数地块 ID（极端情况下允许回退到 0）。 */
+    private static int allocatePlotId(Set<Integer> usedIds, long start) {
+        long candidate = Math.max(1L, start);
+        while (candidate <= Integer.MAX_VALUE) {
+            int id = (int) candidate;
+            if (usedIds.add(Integer.valueOf(id))) {
+                return id;
+            }
+            candidate++;
+        }
+        if (usedIds.add(Integer.valueOf(0))) {
+            return 0;
+        }
+        throw new IllegalStateException("无法为地块分配唯一 ID：正整数编号已耗尽");
     }
 
     /**
@@ -2074,6 +2172,28 @@ public class ParadoxMapImporter {
 
     public void setBoundarySmoothness(double smoothness) {
         this.boundarySmoothness = Math.max(0.0, smoothness);
+    }
+
+    /**
+     * 是否让转换后的地块 ID 沿用源 definition.csv 的数字省份编号
+     * （默认 {@code false}：从 0 连续编号）。
+     */
+    public void setPreserveProvinceIds(boolean preserveProvinceIds) {
+        this.preserveProvinceIds = preserveProvinceIds;
+    }
+
+    public boolean isPreserveProvinceIds() {
+        return preserveProvinceIds;
+    }
+
+    /** 上一次转换中直接沿用原编号的地块数（仅保持 ID 模式有统计）。 */
+    public int getPreservedIdCount() {
+        return preservedIdCount;
+    }
+
+    /** 上一次转换中被重新分配新编号的地块数（源编号缺失/重复或同省多块）。 */
+    public int getReallocatedIdCount() {
+        return reallocatedIdCount;
     }
 
     public void setHoleHandling(HoleHandling holeHandling) {

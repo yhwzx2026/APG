@@ -89,6 +89,15 @@ public interface MapFormat {
     /** 读取失败时展示给用户的输入格式说明（多行纯文本）。 */
     String describeReadInputs();
 
+    /**
+     * 读取侧是否支持「保持原地块 ID（数字部分）与转换前一致」选项。
+     * 返回 {@code true} 时，转换对话框会启用对应复选框，并把
+     * {@link ConversionContext#setPreserveProvinceIds(boolean)} 传给读取实现。
+     */
+    default boolean supportsPreserveProvinceIds() {
+        return false;
+    }
+
     // ------------------------------------------------------------------
     // 写入（导出）侧
     // ------------------------------------------------------------------

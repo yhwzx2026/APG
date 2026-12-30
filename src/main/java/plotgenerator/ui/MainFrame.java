@@ -1293,15 +1293,32 @@ public class MainFrame extends JFrame {
             right.gridy++;
         }
 
+        javax.swing.JCheckBox preserveIdsCheckBox = null;
+        if (mode.supportsPreserveProvinceIds()) {
+            preserveIdsCheckBox = new javax.swing.JCheckBox(
+                "保持原地块ID（数字部分）与转换前一致", false);
+            preserveIdsCheckBox.setToolTipText(
+                "勾选后，转换得到的地块 ID 直接沿用 definition.csv 里的省份数字编号"
+                    + "（例如 1234），不再从 0 重新连续编号；"
+                    + "同一省份被拆成多个地块时，面积最大的一块保留原编号，"
+                    + "其余自动分配新编号。");
+            optionsPanel.add(preserveIdsCheckBox, right);
+            right.gridy++;
+        }
+
+        String infoHtml = "取样率控制边界提取的采样间隔。默认值10在"
+            + "速度与精度之间保持平衡。<br><br>"
+            + "共享边界只提取和简化一次，再同时回填到两侧"
+            + "地块，因此不会因独立抽稀产生缝隙。<br><br>"
+            + "默认0.9像素优先消除像素阶梯，并保留曲线细节"
+            + "锚点，避免长弧被压成少数直线。";
+        if (mode.supportsPreserveProvinceIds()) {
+            infoHtml += "<br><br>勾选「保持原地块ID」后，地块 ID 直接使用"
+                + " definition.csv 中的省份数字编号；不勾选则按原有规则"
+                + "从 0 连续编号。";
+        }
         javax.swing.JLabel infoLabel = new javax.swing.JLabel(
-            "<html><div style='width:320px'>"
-                + "取样率控制边界提取的采样间隔。默认值10在"
-                + "速度与精度之间保持平衡。<br><br>"
-                + "共享边界只提取和简化一次，再同时回填到两侧"
-                + "地块，因此不会因独立抽稀产生缝隙。<br><br>"
-                + "默认0.9像素优先消除像素阶梯，并保留曲线细节"
-                + "锚点，避免长弧被压成少数直线。"
-                + "</div></html>");
+            "<html><div style='width:320px'>" + infoHtml + "</div></html>");
         infoLabel.setFont(
             infoLabel.getFont().deriveFont(
                 java.awt.Font.PLAIN, 11f));
@@ -1331,16 +1348,20 @@ public class MainFrame extends JFrame {
 
         cancelBtn.addActionListener(e -> settingsDialog.dispose());
         settingsDialog.getRootPane().setDefaultButton(startBtn);
-        settingsDialog.setSize(790, 430);
+        settingsDialog.setSize(790,
+            mode.supportsPreserveProvinceIds() ? 470 : 430);
         settingsDialog.setResizable(false);
         settingsDialog.setLocationRelativeTo(this);
 
+        final javax.swing.JCheckBox preserveIdsBox = preserveIdsCheckBox;
         startBtn.addActionListener(e -> {
             double boundaryTolerance =
                 smoothToleranceForValue.applyAsDouble(smoothSlider.getValue());
             File selectedYmlSource =
                 mode.resolveYmlSource(ctx, useYmlTranslationCheckBox.isSelected());
             ctx.setYmlDir(selectedYmlSource);
+            ctx.setPreserveProvinceIds(
+                preserveIdsBox != null && preserveIdsBox.isSelected());
             settingsDialog.dispose();
             startParadoxConversion(
                 mode,
@@ -1399,6 +1420,7 @@ public class MainFrame extends JFrame {
         progressDialog.setLocationRelativeTo(this);
         
         ParadoxMapImporter importer = new ParadoxMapImporter();
+        importer.setPreserveProvinceIds(ctx.isPreserveProvinceIds());
         // 根据取样率计算简化容差: 取样率越高(值大)，容差越大(精度低但顶点少)
         // sampleRate=1 → tol=0.1(极高精度), =10 → tol=1.0(默认,消除阶梯), =50 → tol=5.0(极简)
         double tolerance = sampleRate * 0.1;

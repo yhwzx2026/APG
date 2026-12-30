@@ -1,5 +1,39 @@
 # 代码变更记录
 
+## 2026-12-30: HOI4 地块转换新增「保持原地块 ID（数字部分）一致」选项
+
+**需求**：在 APG 的「HOI4地块转换」模式下，由用户决定转换后的地块 ID 是否与
+转换前一致（只比较数字部分），而不是一律从 0 连续重排。
+
+**实现**：
+- `ConversionMode.supportsPreserveProvinceIds()`（默认 `false`）：模式声明是否
+  支持该选项；`Hoi4Mode` 返回 `true`，并在转换完成摘要中报告保留/重分配数量。
+- `MainFrame`：HOI4 模式转换设置对话框新增复选框「保持原地块ID（数字部分）与转换前一致」，
+  默认不勾选（保持原有 0..N-1 连续编号），支持该选项时补充说明文字并将对话框高度从 430
+  调整为 470；勾选后经 `ConversionContext.setPreserveProvinceIds(true)` 传给
+  `ParadoxMapImporter`。
+- `ParadoxMapImporter` 新增 `setPreserveProvinceIds`、`isPreserveProvinceIds`、
+  `getPreservedIdCount`、`getReallocatedIdCount` 及 `assignPreservedIds` /
+  `allocatePlotId`：开启时地块 ID 直接取 `ProvinceDefinition.getProvinceId()`
+  （`definition.csv` 的数字省份编号）；同一省份被拆成多块（带洞拆分 / 同色不连通）时
+  面积最大的一块保留原编号，其余从「所有保留编号的最大值 + 1」顺延分配（正整数耗尽时
+  极端回退到 0）；定义缺失或编号为负同样顺延，保证 ID 唯一且不占用尚未处理省份的原编号，
+  并输出保留/重分配统计日志。
+- `FormatConversionDialog`：通用「工具 → 地块格式转换」对话框在源格式支持时启用同一复选框，
+  切换到不支持的源格式时自动禁用并取消勾选：`MapFormat.supportsPreserveProvinceIds()`
+  默认 `false`，`ConversionModeFormat` / `ParadoxMapFormat` 委托给模式；
+  `ConversionModeFormat` 创建导入器时传递该标志。
+- `PlotManager`：`addPlot` 通过 `advanceIdGenerator` 推进 ID 生成器（保护负值与
+  `Integer.MAX_VALUE`）、`createPlot` 跳过已占用 ID，避免稀疏/保持原编号导入后新建地块覆盖已有地块。
+- `BUILD.md`：移除 `src/` 目录说明中写死的「137 个类」计数。
+
+**验证**：
+- 合成 HoI4 地图（id 7/10/25，含同色不连通与带洞拆分）：未勾选时 ID 为 0..6；
+  勾选后主块为 7/10/25、其余块为 26..29（保留 3、重分配 4），邻接与几何不变。
+- `ConversionModeRegistryTest` 全部通过；`PluginDiscovery` 无警告；
+  格式注册表 `hoi4` 支持标志为 true、`aoh3` 为 false。
+- 重新构建 `automated-plot-generator-1.5.5.jar`，同步到发行目录与源码树。
+
 ## 2026-12-25: aoc2 插件修复 AoH2DE（Definitive Edition）地图/剧本格式
 
 **需求**：APG + aoc2 插件导出的地图无法在 Age of History 2: Definitive Edition

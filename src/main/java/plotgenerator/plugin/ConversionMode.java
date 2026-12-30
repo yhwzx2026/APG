@@ -72,6 +72,19 @@ public interface ConversionMode {
     boolean usesYmlTranslationToggle();
 
     /**
+     * 是否支持「保持原地块 ID（数字部分）与转换前一致」选项。
+     *
+     * <p>返回 {@code true} 时，转换设置对话框会显示对应复选框；用户勾选后，
+     * 框架会把 {@link ConversionContext#setPreserveProvinceIds(boolean)} 置为
+     * {@code true}，模式在加载定义/矢量化时应让 {@code PlotObject} 的 ID
+     * 沿用源定义里的数字省份编号（例如 HoI4 {@code definition.csv} 的 id），
+     * 而不是从 0 连续重排。默认不支持。</p>
+     */
+    default boolean supportsPreserveProvinceIds() {
+        return false;
+    }
+
+    /**
      * 计算最终生效的 YML 来源。
      *
      * <p>默认规则：需要翻译开关的模式，若用户未勾选则忽略收集到的 YML；

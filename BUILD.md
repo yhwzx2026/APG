@@ -4,7 +4,7 @@
 
 ## 目录
 
-- `src/`：主程序源码（Java，137 个类）
+- `src/`：主程序源码（Java）
 - `plugins-src/`：插件源码
   - `psd/`：PSD 图层导入插件
   - `aoc2/`：AoH2 / AoH2DE 地图格式插件（含 `README.md` 格式说明与 `src/test` 往返测试）

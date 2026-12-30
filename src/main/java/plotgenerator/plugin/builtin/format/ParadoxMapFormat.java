@@ -88,6 +88,11 @@ public final class ParadoxMapFormat implements MapFormat {
         return readDelegate.describeReadInputs();
     }
 
+    @Override
+    public boolean supportsPreserveProvinceIds() {
+        return readDelegate.supportsPreserveProvinceIds();
+    }
+
     // ---------------- 写入 ----------------
 
     @Override

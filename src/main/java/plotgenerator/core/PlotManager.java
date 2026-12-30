@@ -23,6 +23,9 @@ public class PlotManager {
 
     public PlotObject createPlot() {
         int id = idGenerator.getAndIncrement();
+        while (plots.containsKey(Integer.valueOf(id))) {
+            id = idGenerator.getAndIncrement();
+        }
         PlotObject plot = new PlotObject(id);
         plots.put(id, plot);
         return plot;
@@ -47,7 +50,20 @@ public class PlotManager {
     public void addPlot(PlotObject plot) {
         if (plot != null) {
             plots.put(plot.getId(), plot);
+            advanceIdGenerator(plot.getId());
         }
+    }
+
+    /**
+     * 让 {@link #createPlot()} 的下一个 ID 落在已有地块之后，
+     * 避免导入的 ID 稀疏/不连续（例如保持原地块 ID）时新建地块覆盖已有地块。
+     */
+    private void advanceIdGenerator(int usedId) {
+        if (usedId < 0 || usedId == Integer.MAX_VALUE) {
+            return;
+        }
+        int next = usedId + 1;
+        idGenerator.updateAndGet(current -> Math.max(current, next));
     }
 
     public void deletePlot(int id) {

@@ -31,6 +31,13 @@ public class ConversionContext {
     private File outputDirectory;
     private String outputName;
 
+    /**
+     * 是否保持原地块 ID（数字部分）与转换前一致：为 {@code true} 时，
+     * 读取侧会把源数据里的数字省份编号直接作为 {@code PlotObject} 的 ID，
+     * 而不是从 0 连续重排。默认 {@code false}（保持历史行为）。
+     */
+    private boolean preserveProvinceIds;
+
     private final Map<String, Object> attributes = new HashMap<>();
 
     public File getMapImage() {
@@ -105,6 +112,15 @@ public class ConversionContext {
 
     public void setOutputName(String outputName) {
         this.outputName = outputName;
+    }
+
+    /** 是否保持原地块 ID 与转换前一致（仅支持该选项的模式会读取此标志）。 */
+    public boolean isPreserveProvinceIds() {
+        return preserveProvinceIds;
+    }
+
+    public void setPreserveProvinceIds(boolean preserveProvinceIds) {
+        this.preserveProvinceIds = preserveProvinceIds;
     }
 
     /** 存入一个模式特有的自定义属性。 */
